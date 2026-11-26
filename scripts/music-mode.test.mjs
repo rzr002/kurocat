@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { MusicPerformance, parseLyrics } from '../src/musicMode.ts';
 
 const playback = { playing: true, title: '第一首', artist: '测试', duration: 90, position: 2 };
+test('已连接的播放栏在加载曲目或暂停时不会触发口型和歌词', () => {
+  const cat = new MusicPerformance();
+  assert.equal(cat.update({ connected: true, playing: true }, 0), '');
+  const key = cat.update(playback, 0);
+  cat.load(key, { lrc: '[00:01]唱一句' });
+  assert.equal(cat.lyricStatus, 'ready');
+  assert.equal(cat.update({ connected: true, playing: false }, 1000), '');
+  assert.equal(cat.frame(1000).caption, '');
+  assert.equal(cat.frame(1000).pose.vocal, false);
+});
 test('逐字时间驱动口型，词间与间奏收口', () => {
   const cat = new MusicPerformance();
   const key = cat.update(playback, 0);

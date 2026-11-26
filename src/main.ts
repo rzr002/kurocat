@@ -2,7 +2,8 @@ import type { SongCharacter } from './musicExpression';
 import './style.css';
 import { MusicPerformance, type Playback, type LyricsResponse } from './musicMode';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
+import { makeMusicControls, initialPlayerView, type LyricsState, type PlayerView } from './musicControls';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   DEFAULT_TAIL_KEY_IDS,
@@ -55,6 +56,7 @@ interface AppSettings {
   renderMode?: DesktopRenderMode;
   collarColor?: CollarColorId;
   headphoneMode?: HeadphoneMode;
+  showLyrics?: boolean;
   fpsCap?: number;
   language?: string;
 }
@@ -193,6 +195,9 @@ let active3d = false;
 let privacyActive = false;
 let gameActive = false;
 const performanceState = new MusicPerformance();
+const musicControls = makeMusicControls(() => void applySettingsPatch({ showLyrics: settings.showLyrics === false }));
+let playerView = initialPlayerView;
+let lyricsState: LyricsState = 'loading';
 let displayedLyric: string | undefined;
 const singingNotes = document.getElementById('singing-notes')!;
 let lastMusicKey = '';
@@ -211,10 +216,11 @@ function displayPerformance(): void {
     poseTimer = undefined;
   }
   const frame = performanceState.frame(performance.now());
-  if (isMacPlatform() && displayedLyric !== frame.caption) {
-    displayedLyric = frame.caption;
-    void invoke('set_lyric_bubble', { text: frame.caption }).catch(() => {
-      if (displayedLyric === frame.caption) displayedLyric = undefined;
+  const caption = settings.showLyrics === false ? '' : frame.caption;
+  if (isMacPlatform() && displayedLyric !== caption) {
+    displayedLyric = caption;
+    void invoke('set_lyric_bubble', { text: caption }).catch(() => {
+      if (displayedLyric === caption) displayedLyric = undefined;
     });
   }
   singingNotes.hidden = !frame.pose.vocal || privacyActive;
@@ -228,12 +234,16 @@ async function loadSongLyrics(track: Playback, key: string): Promise<void> {
     const lyrics = await invoke<LyricsResponse>('netease_lyrics', { title: track.title, artist: track.artist, duration: track.duration });
     // The player may still be opening the new song's cache file after a skip.
     if (!lyrics.songId && !lyrics.lrc && !lyrics.yrc && !lyrics.instrumental) {
-      if (lastMusicKey === key) lyricRetryAfter = performance.now() + 15000;
+      if (lastMusicKey === key) {
+        lyricRetryAfter = performance.now() + 15000;
+        lyricsState = 'missing';
+      }
       return;
     }
     if (lyricCache.size >= 20) lyricCache.delete(lyricCache.keys().next().value!);
     lyricCache.set(key, lyrics);
     performanceState.load(key, lyrics);
+    if (lastMusicKey === key) lyricsState = performanceState.lyricStatus;
     if (lyrics.songId) {
       // Start displaying lyrics immediately; the optional encyclopedia can arrive later.
       void invoke<SongCharacter>('netease_song_character', { songId: lyrics.songId }).then(character => {
@@ -242,7 +252,10 @@ async function loadSongLyrics(track: Playback, key: string): Promise<void> {
       }).catch(() => {});
     }
   } catch {
-    if (lastMusicKey === key) lyricRetryAfter = performance.now() + 15000;
+    if (lastMusicKey === key) {
+      lyricRetryAfter = performance.now() + 15000;
+      lyricsState = 'retrying';
+    }
   }
 }
 
@@ -254,8 +267,26 @@ async function pollMusic(generation: number): Promise<void> {
   if (key !== lastMusicKey) {
     lastMusicKey = key;
     lyricRetryAfter = 0;
+    lyricsState = 'loading';
     const cached = lyricCache.get(key);
-    if (cached) { performanceState.load(key, cached); lyricRetryAfter = Infinity; }
+    if (cached) {
+      performanceState.load(key, cached);
+      lyricsState = performanceState.lyricStatus;
+      lyricRetryAfter = Infinity;
+    }
+  }
+  let status: PlayerView['status'] = 'waiting';
+  if (key) status = lyricsState;
+  else if (p?.needsAccess) status = 'permission';
+  else if (p?.connected) status = p.playing ? 'reading' : 'paused';
+  else if (p?.running || !p) status = 'connecting';
+  const next = { status, connected: !!p?.connected, playing: !!p?.playing,
+    track: key && p ? [p.title, p.artist].filter(Boolean).join(' · ') : '' };
+  if (playerView.status !== status || playerView.track !== next.track ||
+      playerView.playing !== next.playing || playerView.connected !== next.connected) {
+    playerView = next;
+    musicControls.update(next);
+    void emit('kuro-music-status', next).catch(() => {});
   }
   displayPerformance();
   if (p && key && performance.now() >= lyricRetryAfter) void loadSongLyrics(p, key);
@@ -461,6 +492,7 @@ function syncMenuUI(): void {
   applyDomTranslations();
 
   syncMusicMode();
+  musicControls.syncSettings(settings.catBreed, settings.showLyrics !== false);
   const setCheck = (id: string, on: boolean) => {
     const el = document.getElementById(id);
     if (el) el.textContent = on ? '✓' : '';
@@ -976,6 +1008,9 @@ async function triggerManualUpdateCheck(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   engine.start();
+  if (isMacPlatform()) {
+    await listen('kuro-music-query', () => void emit('kuro-music-status', playerView)).catch(() => {});
+  }
 
   // Hide Windows-only desktop shortcut button on macOS
   if (/Mac/i.test(navigator.platform) || /Macintosh/i.test(navigator.userAgent)) {

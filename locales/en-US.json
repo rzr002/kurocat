@@ -4,6 +4,28 @@
     "name": "English",
     "code": "en-US"
   },
+  "music": {
+    "title": "NetEase Cloud Music",
+    "lyrics": "Lyric bubble",
+    "previous": "Previous",
+    "next": "Next",
+    "play": "Play",
+    "pause": "Pause",
+    "open": "Open NetEase Music",
+    "permissions": "Open Accessibility settings",
+    "checking": "Checking player",
+    "waiting": "Waiting for NetEase to open",
+    "permission": "Accessibility permission needed",
+    "connecting": "Waiting for playback controls",
+    "paused": "Connected · Paused",
+    "reading": "Connected · Reading track",
+    "loading": "Connected · Finding lyrics",
+    "ready": "Connected · Auto sing-along",
+    "instrumental": "Connected · Instrumental",
+    "missing": "Connected · No synced lyrics",
+    "retrying": "Retrying lyric connection",
+    "error": "Open NetEase Music and try again"
+  },
   "menu": {
     "header": "🐈‍⬛ KuroCat",
     "close_title": "Close menu (Esc)",

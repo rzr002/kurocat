@@ -1,5 +1,36 @@
 use serde_json::{json, Value};
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlayerAction { Open, Permissions, Play, Pause, Previous, Next }
+
+#[tauri::command]
+pub async fn netease_control(action: PlayerAction) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return tauri::async_runtime::spawn_blocking(move || {
+        use std::ffi::c_char;
+        extern "C" { fn kuro_netease_press(button: *const c_char) -> bool; }
+        let button = match action {
+            PlayerAction::Open => {
+                let status = std::process::Command::new("/usr/bin/open").args(["-b", "com.netease.163music"])
+                    .status().map_err(|e| e.to_string())?;
+                return status.success().then_some(()).ok_or_else(|| "open".into());
+            }
+            PlayerAction::Permissions => {
+                crate::input_hook::macos_hook::open_macos_privacy_pane("accessibility");
+                return Ok(());
+            }
+            PlayerAction::Play => c"play",
+            PlayerAction::Pause => c"pause",
+            PlayerAction::Previous => c"pre",
+            PlayerAction::Next => c"next",
+        };
+        unsafe { kuro_netease_press(button.as_ptr()) }.then_some(()).ok_or_else(|| "transport".into())
+    }).await.map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "macos"))]
+    { let _ = action; Err("unsupported".into()) }
+}
+
 #[tauri::command]
 pub fn set_lyric_bubble(window: tauri::WebviewWindow, text: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]

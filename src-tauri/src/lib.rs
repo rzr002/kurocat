@@ -2540,6 +2540,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             music::netease_playback,
+            music::netease_control,
             music::netease_lyrics,
             music::netease_song_character,
             music::set_lyric_bubble,

@@ -1,6 +1,7 @@
 import './style.css';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
+import { makeMusicControls, type PlayerView } from './musicControls';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './catEngine';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import type { KeyboardLayoutId } from './keyboardLayout';
@@ -36,6 +37,7 @@ interface AppSettings {
   renderMode?: '2d' | '3d';
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
   headphoneMode?: 'auto' | 'on' | 'off';
+  showLyrics?: boolean;
   fpsCap?: number;
   language?: string;
 }
@@ -97,6 +99,7 @@ let updateBusy = false;
 let activeTab: MenuTabId = 'appearance';
 
 const menuEl = document.getElementById('context-menu') as HTMLDivElement;
+const musicControls = makeMusicControls(() => void applySettingsPatch({ showLyrics: settings.showLyrics === false }));
 const tabBodyEl = document.getElementById('menu-tab-body') as HTMLDivElement | null;
 const breedPillsEl = document.getElementById('breed-pills') as HTMLDivElement;
 const scaleSliderEl = document.getElementById('scale-slider') as HTMLInputElement;
@@ -190,6 +193,7 @@ function renderBreedPills(): void {
 function syncUI(): void {
   setActiveLocale(settings.language, resolvedBackendLocale);
   applyDomTranslations();
+  musicControls.syncSettings(settings.catBreed, settings.showLyrics !== false);
 
   const setCheck = (id: string, on: boolean) => {
     const el = document.getElementById(id);
@@ -675,6 +679,11 @@ async function bootstrap(): Promise<void> {
   });
 
   if (!inTauri) return;
+
+  if (isMacPlatform()) {
+    await listen<PlayerView>('kuro-music-status', ev => musicControls.update(ev.payload));
+    await emit('kuro-music-query');
+  }
 
   await listen<AppSettings>('kuro-settings', (ev) => {
     settings = ev.payload;

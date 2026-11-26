@@ -7,6 +7,8 @@ fn default_cat_breed() -> String {
     "black".to_string()
 }
 
+fn default_show_lyrics() -> bool { true }
+
 fn default_mcp_enabled() -> bool {
     true
 }
@@ -203,6 +205,8 @@ pub struct AppSettings {
     pub collar_color: String,
     #[serde(default = "default_headphone_mode")]
     pub headphone_mode: String,
+    #[serde(default = "default_show_lyrics")]
+    pub show_lyrics: bool,
     #[serde(default = "default_fps_cap")]
     pub fps_cap: u16,
     #[serde(default = "default_language")]
@@ -238,6 +242,7 @@ impl Default for AppSettings {
             render_mode: default_render_mode(),
             collar_color: default_collar_color(),
             headphone_mode: default_headphone_mode(),
+            show_lyrics: true,
             fps_cap: default_fps_cap(),
             language: default_language(),
         }

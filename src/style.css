@@ -915,6 +915,29 @@ html.win7-ulw-mode .floating-side-menu {
   margin: 3px 6px;
 }
 
+.music-controls {
+  margin: 0 3px 5px;
+  padding: 7px 8px;
+  border: 1px solid rgba(200, 245, 56, .23);
+  border-radius: 8px;
+  background: rgba(200, 245, 56, .045);
+}
+.music-controls[hidden], .music-controls [hidden] { display: none; }
+.music-heading, .music-transport { display: flex; align-items: center; gap: 4px; }
+.music-heading { justify-content: space-between; font-size: 12px; }
+.music-lyrics {
+  font: inherit; font-size: 10px; color: #c3c6ca; cursor: pointer;
+  border: 1px solid #686c70; border-radius: 5px; background: transparent; padding: 2px 6px;
+}
+.music-lyrics[aria-pressed="true"] { color: #d1f477; border-color: #859b4a; }
+.music-lyrics[aria-pressed="true"]::before { content: '✓ '; }
+.music-status { color: #bac0c8; font-size: 10.5px; margin-top: 3px; }
+.music-status.connected { color: #b9d58c; }
+.music-track { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; margin-top: 2px; }
+.music-transport, .music-open { margin-top: 6px; }
+.music-transport button { flex: 1; }
+.music-controls button:disabled { opacity: .6; }
+
 .tab-footer {
   margin-top: 6px;
   padding-top: 6px;

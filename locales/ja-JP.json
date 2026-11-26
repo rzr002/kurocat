@@ -4,6 +4,28 @@
     "name": "日本語",
     "code": "ja-JP"
   },
+  "music": {
+    "title": "NetEase Music",
+    "lyrics": "歌詞の吹き出し",
+    "previous": "前の曲",
+    "next": "次の曲",
+    "play": "再生",
+    "pause": "一時停止",
+    "open": "NetEase Music を開く",
+    "permissions": "アクセシビリティ設定を開く",
+    "checking": "プレーヤーを確認中",
+    "waiting": "プレーヤーの起動を待機中",
+    "permission": "アクセシビリティ権限が必要",
+    "connecting": "再生バーを待機中",
+    "paused": "接続済み · 一時停止中",
+    "reading": "接続済み · 曲を確認中",
+    "loading": "接続済み · 歌詞を検索中",
+    "ready": "接続済み · 自動で歌います",
+    "instrumental": "接続済み · インスト曲",
+    "missing": "接続済み · 同期歌詞なし",
+    "retrying": "歌詞の取得を再試行中",
+    "error": "プレーヤーを開いてもう一度お試しください"
+  },
   "menu": {
     "header": "🐈‍⬛ KuroCat 黒猫",
     "close_title": "メニューを閉じる (Esc)",

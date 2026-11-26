@@ -4,6 +4,28 @@
     "name": "简体中文",
     "code": "zh-CN"
   },
+  "music": {
+    "title": "网易云音乐",
+    "lyrics": "歌词气泡",
+    "previous": "上一首",
+    "next": "下一首",
+    "play": "播放",
+    "pause": "暂停",
+    "open": "打开网易云音乐",
+    "permissions": "打开辅助功能设置",
+    "checking": "正在检测播放器",
+    "waiting": "等待网易云启动 · 自动连接",
+    "permission": "需要辅助功能权限",
+    "connecting": "等待读取播放栏",
+    "paused": "已连接 · 已暂停",
+    "reading": "已连接 · 正在读取曲目",
+    "loading": "已连接 · 正在找歌词",
+    "ready": "已连接 · 自动跟唱",
+    "instrumental": "已连接 · 纯音乐",
+    "missing": "已连接 · 暂无同步歌词",
+    "retrying": "歌词连接失败 · 正在重试",
+    "error": "操作失败，请打开网易云后重试"
+  },
   "menu": {
     "header": "🐈‍⬛ KuroCat 小黑猫",
     "close_title": "关闭菜单 (Esc)",

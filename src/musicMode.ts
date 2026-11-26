@@ -3,6 +3,8 @@ import { scorePassages, singingPose, restingPose, type Mood, type SongCharacter,
 export interface Playback {
   playing?: boolean;
   needsAccess?: boolean;
+  running?: boolean;
+  connected?: boolean;
   title: string;
   artist: string;
   duration: number;
@@ -71,8 +73,13 @@ export class MusicPerformance {
   private bpm: number | null = null;
   private seed = 0;
 
+  get lyricStatus(): 'ready' | 'instrumental' | 'missing' {
+    if (this.instrumental) return 'instrumental';
+    return this.cues.some(c => c.lyric) ? 'ready' : 'missing';
+  }
+
   update(p: Playback | null, now: number): string {
-    const key = p?.playing ? JSON.stringify([p.title, p.artist, p.duration]) : '';
+    const key = p?.playing && p.title && p.duration > 0 ? JSON.stringify([p.title, p.artist, p.duration]) : '';
     if (key !== this.track) {
       this.track = key;
       this.cues = [];

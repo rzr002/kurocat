@@ -62,12 +62,10 @@ static void describeTrack(id group, int depth, NSMutableArray *names, NSMutableA
         for (id child in children(group)) describeTrack(child, depth + 1, names, artists);
 }
 
-static NSDictionary *snapshot(void) {
-    static id footer;
+// Shared by the reader and transport actions under the same lock.
+static id footer;
+static NSArray *transportControls(NSRunningApplication *app) {
     static pid_t previousPid;
-    NSRunningApplication *app = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.netease.163music"].firstObject;
-    if (!app) { footer = nil; return @{}; }
-    if (!AXIsProcessTrusted()) return @{@"needsAccess": @YES};
     if (previousPid != app.processIdentifier) { footer = nil; previousPid = app.processIdentifier; }
     NSArray *controls = children(footer);
     if (!controls.count) {
@@ -80,6 +78,14 @@ static NSDictionary *snapshot(void) {
         }
         controls = children(footer);
     }
+    return controls;
+}
+
+static NSDictionary *snapshot(void) {
+    NSRunningApplication *app = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.netease.163music"].firstObject;
+    if (!app) { footer = nil; return @{}; }
+    if (!AXIsProcessTrusted()) return @{@"running": @YES, @"needsAccess": @YES};
+    NSArray *controls = transportControls(app);
     NSMutableArray *times = [NSMutableArray array], *names = [NSMutableArray array], *artists = [NSMutableArray array];
     BOOL playing = NO, sawTransport = NO;
     for (id control in controls) {
@@ -97,9 +103,10 @@ static NSDictionary *snapshot(void) {
             describeTrack(control, 0, names, artists);
         }
     }
-    if (!sawTransport) footer = nil;
-    if (!playing || !names.count || times.count < 2) return @{};
-    return @{@"playing": @YES, @"title": names.firstObject, @"artist": [artists componentsJoinedByString:@" / "],
+    if (!sawTransport) { footer = nil; return @{@"running": @YES}; }
+    if (!playing || !names.count || times.count < 2)
+        return @{@"running": @YES, @"connected": @YES, @"playing": @(playing)};
+    return @{@"running": @YES, @"connected": @YES, @"playing": @YES, @"title": names.firstObject, @"artist": [artists componentsJoinedByString:@" / "],
              @"position": times[0], @"duration": times[1]};
 }
 
@@ -113,6 +120,26 @@ char *kuro_netease_snapshot(void) {
     }
 }
 void kuro_free_snapshot(char *value) { free(value); }
+
+bool kuro_netease_press(const char *button) {
+    @autoreleasepool {
+        @synchronized(NSRunningApplication.class) {
+            NSRunningApplication *app = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.netease.163music"].firstObject;
+            if (!app || !AXIsProcessTrusted()) return false;
+            NSString *wanted = [NSString stringWithUTF8String:button];
+            for (id c in transportControls(app)) {
+                if (![attribute(c, @"AXRole") isEqual:@"AXButton"]) continue;
+                NSString *label = attribute(c, @"AXTitle");
+                if ([label isEqual:wanted])
+                    return AXUIElementPerformAction((__bridge AXUIElementRef)c, kAXPressAction) == kAXErrorSuccess;
+                if (([wanted isEqual:@"pause"] && [label isEqual:@"play"]) ||
+                    ([wanted isEqual:@"play"] && [label isEqual:@"pause"])) return true;
+            }
+            footer = nil;
+            return false;
+        }
+    }
+}
 
 // Called only for a lyric lookup. NetEase can prefetch other tracks, so the
 // caller verifies these candidate IDs against the playback bar before use.

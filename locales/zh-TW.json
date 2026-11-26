@@ -4,6 +4,28 @@
     "name": "繁體中文",
     "code": "zh-TW"
   },
+  "music": {
+    "title": "網易雲音樂",
+    "lyrics": "歌詞氣泡",
+    "previous": "上一首",
+    "next": "下一首",
+    "play": "播放",
+    "pause": "暫停",
+    "open": "開啟網易雲音樂",
+    "permissions": "開啟輔助使用設定",
+    "checking": "正在偵測播放器",
+    "waiting": "等待網易雲啟動 · 自動連線",
+    "permission": "需要輔助使用權限",
+    "connecting": "等候讀取播放列",
+    "paused": "已連線 · 已暫停",
+    "reading": "已連線 · 正在讀取曲目",
+    "loading": "已連線 · 正在尋找歌詞",
+    "ready": "已連線 · 自動跟唱",
+    "instrumental": "已連線 · 純音樂",
+    "missing": "已連線 · 暫無同步歌詞",
+    "retrying": "歌詞連線失敗 · 正在重試",
+    "error": "操作失敗，請開啟網易雲後再試"
+  },
   "menu": {
     "header": "🐈‍⬛ KuroCat 小黑貓",
     "close_title": "關閉選單 (Esc)",
