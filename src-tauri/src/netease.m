@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <libproc.h>
 
 // Only inspect the transport controls in NetEase's own accessibility tree.
 static id attribute(id element, NSString *key) {
@@ -48,7 +49,12 @@ static void describeTrack(id group, int depth, NSMutableArray *names, NSMutableA
     }
     if ([role isEqual:@"AXStaticText"]) {
         NSString *name = attribute(group, @"AXValue");
-        if ([name isKindOfClass:NSString.class] && name.length && ![name isEqual:@"-"]) [names addObject:name];
+        if (![name isKindOfClass:NSString.class]) return;
+        name = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (!name.length || [name isEqual:@"-"] || [name isEqual:@"/"]) return;
+        // The footer may expose some artists as plain text and others as links.
+        if (names.count) [artists addObject:name];
+        else [names addObject:name];
         return;
     }
     // Badges/controls in the artwork area can have their own text, for example "VIP".
@@ -107,3 +113,35 @@ char *kuro_netease_snapshot(void) {
     }
 }
 void kuro_free_snapshot(char *value) { free(value); }
+
+// Called only for a lyric lookup. NetEase can prefetch other tracks, so the
+// caller verifies these candidate IDs against the playback bar before use.
+char *kuro_netease_open_song_ids(void) {
+    @autoreleasepool {
+        NSRunningApplication *app = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.netease.163music"].firstObject;
+        if (!app) return strdup("[]");
+        pid_t pid = app.processIdentifier;
+        int size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, NULL, 0);
+        if (size <= 0 || size > 8 * 1024 * 1024) return strdup("[]");
+        NSMutableData *storage = [NSMutableData dataWithLength:size + 32 * sizeof(struct proc_fdinfo)];
+        struct proc_fdinfo *fds = storage.mutableBytes;
+        int bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, fds, (int)storage.length);
+        NSMutableOrderedSet *ids = [NSMutableOrderedSet orderedSet];
+        for (int i = 0; i < bytes / (int)sizeof(*fds); ++i) {
+            if (fds[i].proc_fdtype != PROX_FDTYPE_VNODE) continue;
+            struct vnode_fdinfowithpath info;
+            if (proc_pidfdinfo(pid, fds[i].proc_fd, PROC_PIDFDVNODEPATHINFO, &info, sizeof(info)) != sizeof(info)) continue;
+            NSString *path = [NSString stringWithUTF8String:info.pvip.vip_path];
+            if (![path.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"online_play_cache"]) continue;
+            NSString *file = path.lastPathComponent;
+            if (![file hasSuffix:@".uc"] && ![file hasSuffix:@".uc!"]) continue;
+            NSRange sep = [file rangeOfString:@"-_-_"];
+            if (sep.location == NSNotFound || !sep.location || sep.location > 18) continue;
+            NSString *prefix = [file substringToIndex:sep.location];
+            if ([prefix rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet.invertedSet].location != NSNotFound) continue;
+            if (prefix.longLongValue > 0) [ids addObject:@(prefix.longLongValue)];
+        }
+        NSData *data = [NSJSONSerialization dataWithJSONObject:ids.array options:0 error:nil];
+        return strdup([[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] UTF8String] ?: "[]");
+    }
+}

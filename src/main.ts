@@ -226,6 +226,11 @@ async function loadSongLyrics(track: Playback, key: string): Promise<void> {
   lyricRetryAfter = Infinity;
   try {
     const lyrics = await invoke<LyricsResponse>('netease_lyrics', { title: track.title, artist: track.artist, duration: track.duration });
+    // The player may still be opening the new song's cache file after a skip.
+    if (!lyrics.songId && !lyrics.lrc && !lyrics.yrc && !lyrics.instrumental) {
+      if (lastMusicKey === key) lyricRetryAfter = performance.now() + 15000;
+      return;
+    }
     if (lyricCache.size >= 20) lyricCache.delete(lyricCache.keys().next().value!);
     lyricCache.set(key, lyrics);
     performanceState.load(key, lyrics);

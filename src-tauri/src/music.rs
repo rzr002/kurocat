@@ -62,21 +62,15 @@ fn netease_get(path: &str, params: &[(&str, String)]) -> Result<Value, String> {
 }
 
 #[cfg(target_os = "macos")]
-fn lookup(title: String, artist: String, duration: f64) -> Result<Value, String> {
+fn matching_song(songs: &Value, title: &str, artist: &str, duration: f64) -> Option<i64> {
     fn normalize(s: &str) -> String {
         s.split_whitespace().collect::<String>().to_lowercase()
     }
 
-    let primary_artist = artist.split(" / ").next().unwrap_or("");
-    let result = netease_get("search/get", &[
-        ("s", format!("{title} {primary_artist}")),
-        ("type", "1".into()),
-        ("limit", "20".into()),
-    ])?;
-    let artists: Vec<_> = artist.split(" / ").map(normalize).collect();
-    let wanted_title = normalize(&title);
+    let artists: Vec<_> = artist.split(" / ").map(normalize).filter(|a| !a.is_empty()).collect();
+    let wanted_title = normalize(title);
     let mut best: Option<(u64, i64)> = None;
-    for song in result["result"]["songs"].as_array().into_iter().flatten() {
+    for song in songs.as_array().into_iter().flatten() {
         if normalize(song["name"].as_str().unwrap_or_default()) != wanted_title {
             continue;
         }
@@ -94,7 +88,65 @@ fn lookup(title: String, artist: String, duration: f64) -> Result<Value, String>
         }
     }
 
-    let Some((_, id)) = best else { return Ok(json!({})) };
+    best.map(|(_, id)| id)
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prefetched_tracks_must_match_the_playback_bar() {
+        let candidates = json!([
+            {"id": 1, "name": "另一首", "artists": [{"name": "小猫"}], "duration": 250000},
+            {"id": 2, "name": "夜曲", "artists": [{"name": "同名翻唱"}], "duration": 250000},
+            {"id": 3, "name": "夜曲", "artists": [{"name": "小猫"}], "duration": 290000},
+            {"id": 4, "name": "夜曲", "artists": [{"name": "合唱者"}], "duration": 250226}
+        ]);
+        assert_eq!(matching_song(&candidates, "夜曲", "小猫 / 合唱者", 250.0), Some(4));
+        assert_eq!(matching_song(&candidates, "夜曲", "小猫", 250.0), None);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn open_song_ids() -> Vec<i64> {
+    use std::ffi::{c_char, CStr};
+    extern "C" {
+        fn kuro_netease_open_song_ids() -> *mut c_char;
+        fn kuro_free_snapshot(value: *mut c_char);
+    }
+    unsafe {
+        let raw = kuro_netease_open_song_ids();
+        if raw.is_null() { return Vec::new(); }
+        let ids = serde_json::from_slice(CStr::from_ptr(raw).to_bytes()).unwrap_or_default();
+        kuro_free_snapshot(raw);
+        ids
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn lookup(title: String, artist: String, duration: f64) -> Result<Value, String> {
+    let ids = open_song_ids();
+    let mut matched = None;
+    if !ids.is_empty() {
+        if let Ok(details) = netease_get("song/detail", &[("ids", json!(ids).to_string())]) {
+            matched = matching_song(&details["songs"], &title, &artist, duration);
+        }
+    }
+    let id = match matched {
+        Some(id) => id,
+        None => {
+            let primary_artist = artist.split(" / ").next().unwrap_or("");
+            let result = netease_get("search/get", &[
+                ("s", format!("{title} {primary_artist}")),
+                ("type", "1".into()),
+                ("limit", "20".into()),
+            ])?;
+            let Some(id) = matching_song(&result["result"]["songs"], &title, &artist, duration)
+                else { return Ok(json!({})) };
+            id
+        }
+    };
     let lyrics = netease_get("song/lyric", &[
         ("id", id.to_string()),
         ("lv", "-1".into()),
